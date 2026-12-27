@@ -1,0 +1,1385 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minnesota Dispensary Tax Calculator</title><style>*{box-sizing:border-box}body{margin:0;padding:30px 16px;background:#eef6ef;color:#193c2a;font-family:system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:660px;margin:auto}header{text-align:center;margin:15px 0 30px}header small{color:#23794a;font-weight:800;letter-spacing:1.5px}h1{font-size:clamp(30px,6vw,43px);margin:12px 0 8px}header p{color:#60766a}.card{background:#fff;border:1px solid #d7e8db;border-radius:22px;padding:27px;box-shadow:0 15px 40px #12381d12}label{display:block;font-weight:750;margin:0 0 9px}input,select{display:block;width:100%;padding:15px;border:1px solid #bfd5c6;border-radius:12px;font-size:17px;background:white;color:#193c2a;margin-bottom:20px}button{width:100%;background:#207746;color:white;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:800;cursor:pointer}.hint{font-size:13px;color:#60766a;margin-top:-12px;margin-bottom:20px;line-height:1.5}.result{background:#eff8f1;border-radius:16px;padding:20px;margin-top:22px}.row{display:flex;justify-content:space-between;gap:15px;padding:9px 0}.row strong{text-align:right}.total{font-size:22px;font-weight:800;border-top:1px solid #c9dfcf;margin-top:12px;padding-top:18px}.notice{background:#fff6de;color:#654e16;padding:13px;border-radius:10px;font-size:13px;line-height:1.6;margin-top:14px}a{color:#177947}footer{font-size:12px;color:#60766a;line-height:1.65;text-align:center;margin:24px auto}</style></head><body><main><header><small>🌿 HUTCHINSON, MINNESOTA</small><h1>Dispensary Tax Calculator</h1><p>Choose a licensed location. No ZIP code or API key.</p></header><section class="card"><form id="form"><label for="store">Dispensary</label><select id="store" required><option value="">Choose a dispensary…</option></select><div class="hint">172 dispensary entries, sorted A–Z, in the wider Hutchinson search area, mostly matched to Minnesota's published licensed retail roster; some locations still need address/open-status confirmation. Some may not yet be open; confirm before traveling.</div><label for="price">Purchase price before tax ($)</label><input id="price" type="number" min="0" step="0.01" placeholder="50.00" required><button>Calculate estimated total →</button></form><section class="result" id="result" hidden aria-live="polite"><strong id="storeName"></strong><div class="hint" id="storeInfo" style="margin:8px 0 14px"></div><div class="row"><span>Purchase subtotal</span><strong id="sub"></strong></div><div class="row"><span>Cannabis tax (15%)</span><strong id="can"></strong></div><div class="row"><span>State sales tax (6.875%)</span><strong id="state"></strong></div><div class="row"><span id="localName">Local sales tax</span><strong id="local"></strong></div><div class="row total"><span>Estimated total</span><strong id="total"></strong></div><div class="notice">Cannabis tax is 15% of gross receipts, plus 6.875% state sales tax and local sales tax (MN Dept. of Revenue). Rates are combined local rates from the Q4 2026 DOR local rate chart and guides; entries marked derived straddle a county/city line or were inferred, so checkout may differ. Medical sales are exempt. Confirm address, license status and checkout tax before traveling.</div></section></section><footer>Store roster: <a href="https://mnsmoke.com/dispensaries/">Minnesota licensed dispensary directory (OCM file checked Dec. 9, 2026)</a>. Rates: <a href="https://www.revenue.state.mn.us/sales-tax-rate-calculator">Minnesota Department of Revenue rate lookup</a>. Tax rates: <a href="https://www.revenue.state.mn.us/sites/default/files/2026-08/local-sales-and-use-tax-rate-guide-2026-q4.pdf">MN 2026 Q4 local rate guide</a> and <a href="https://www.revenue.state.mn.us/sites/default/files/2026-08/metro-tax-rate-guide-2026-q4.pdf">metro rate guide</a>. <a href="https://www.revenue.state.mn.us/sales-tax-rate-calculator">Official address rate lookup</a>.</footer></main><script>
+// Rates are combined general sales tax percentages for city centers, 2026 Q4 snapshots.
+const stores=[
+ {
+  "name": "10000 Lakes Cannabis Company",
+  "city": "St. Peter",
+  "address": "202 S Minnesota Avenue",
+  "rate": 7.875,
+  "license": "MICRO-L25-001282",
+  "status": "verified"
+ },
+ {
+  "name": "Altitude Dispensary",
+  "city": "Monticello",
+  "address": "220 Sandberg Road",
+  "rate": 7.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Anoka Cannabis Company",
+  "city": "Anoka",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "DIS-L25-000046",
+  "status": "verified"
+ },
+ {
+  "name": "Aurora Cannabis",
+  "city": "Prior Lake",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000945",
+  "status": "verified"
+ },
+ {
+  "name": "B & D Cannabis",
+  "city": "New Prague",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-001055",
+  "status": "derived"
+ },
+ {
+  "name": "Betcha Bud Dispensary Northeast",
+  "city": "Minneapolis",
+  "address": "513 Central Avenue NE",
+  "rate": 9.025,
+  "license": "MICRO-L24-000347",
+  "status": "verified"
+ },
+ {
+  "name": "Betcha Bud Dispensary Uptown",
+  "city": "Minneapolis",
+  "address": "1439 W Lake Street",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Black Bear Dispensary",
+  "city": "Owatonna",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "DIS-L25-000016",
+  "status": "verified"
+ },
+ {
+  "name": "Blaine Dispensary",
+  "city": "Blaine",
+  "address": "1536 NE 125th Avenue",
+  "rate": 8.125,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Blom",
+  "city": "Chaska",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MEZZO-L25-000014",
+  "status": "verified"
+ },
+ {
+  "name": "Bloom Wellness Dispensary - Saint Paul",
+  "city": "St. Paul",
+  "address": "550 Vandalia Street, Suite 175",
+  "rate": 9.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Blooming Buds Dispensary",
+  "city": "St. Joseph",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.0,
+  "license": "MICRO-L25-000407",
+  "status": "verified"
+ },
+ {
+  "name": "BlooMN",
+  "city": "Minneapolis",
+  "address": "2518 Central Avenue NE",
+  "rate": 9.025,
+  "license": "MICRO-L25-000565",
+  "status": "verified"
+ },
+ {
+  "name": "BlooMN Cannabis",
+  "city": "Minneapolis",
+  "address": "2518 Central Avenue NE",
+  "rate": 9.025,
+  "license": "MICRO-L25-000565",
+  "status": "verified"
+ },
+ {
+  "name": "Bud & J's Dispensary",
+  "city": "Clearwater",
+  "address": "8265 179th Street NW",
+  "rate": 7.875,
+  "license": "MICRO-L25-000928",
+  "status": "verified"
+ },
+ {
+  "name": "Bud Haus",
+  "city": "Oakdale",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "MICRO-L24-000394",
+  "status": "verified"
+ },
+ {
+  "name": "Cali Cannabis",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000490",
+  "status": "verified"
+ },
+ {
+  "name": "Canna Gemz",
+  "city": "Columbia Heights",
+  "address": "5005 University Avenue NE",
+  "rate": 8.125,
+  "license": "MICRO-L24-000481",
+  "status": "verified"
+ },
+ {
+  "name": "CannaJoyMN",
+  "city": "Minneapolis",
+  "address": "4753 Chicago Avenue S",
+  "rate": 9.025,
+  "license": "MICRO-L25-001284",
+  "status": "verified"
+ },
+ {
+  "name": "Chillwater Cannabis Shop",
+  "city": "Spring Park",
+  "address": "4016 Shoreline Drive",
+  "rate": 8.525,
+  "license": "OCM licensed roster",
+  "status": "derived"
+ },
+ {
+  "name": "Cloud Nine Farms",
+  "city": "Willmar",
+  "address": "1425 S 1st Street",
+  "rate": 7.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Crafty Canna Mist",
+  "city": "Mankato",
+  "address": "121 Sioux Road",
+  "rate": 7.875,
+  "license": "MICRO-L25-000733",
+  "status": "verified"
+ },
+ {
+  "name": "Da Spot Dispensary & Wellness",
+  "city": "Minneapolis",
+  "address": "2313 W 50th Street",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Dabney's Cannabis Co.",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L24-000211",
+  "status": "verified"
+ },
+ {
+  "name": "Dankz",
+  "city": "St. Cloud",
+  "address": "3105 1st Street S",
+  "rate": 8.0,
+  "license": "MEZZO-L24-000317",
+  "status": "verified"
+ },
+ {
+  "name": "Deep Roots",
+  "city": "Loretto",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000656",
+  "status": "verified"
+ },
+ {
+  "name": "Dinky Dope Dispensary",
+  "city": "Minneapolis",
+  "address": "1319 SE 4th Street",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Dirty Flamingo Cannabis Company",
+  "city": "Maplewood",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MEZZO-L24-000170",
+  "status": "verified"
+ },
+ {
+  "name": "Dispo",
+  "city": "Minneapolis",
+  "address": "4423 Nicollet Avenue",
+  "rate": 9.025,
+  "license": "DIS-L25-000080",
+  "status": "verified"
+ },
+ {
+  "name": "DNA Dispensary",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L24-000290",
+  "status": "verified"
+ },
+ {
+  "name": "Eagan Canna",
+  "city": "Eagan",
+  "address": "2075 Cliff Road",
+  "rate": 8.125,
+  "license": "MICRO-L25-000673",
+  "status": "verified"
+ },
+ {
+  "name": "Edina Canna",
+  "city": "Edina",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000519",
+  "status": "verified"
+ },
+ {
+  "name": "Exhale",
+  "city": "St. James",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-000446",
+  "status": "verified"
+ },
+ {
+  "name": "Feelin MN",
+  "city": "Little Canada",
+  "address": "75 W Little Canada Road",
+  "rate": 8.375,
+  "license": "MICRO-L25-001411",
+  "status": "verified"
+ },
+ {
+  "name": "Flipside Dispensary and Music",
+  "city": "Minneapolis",
+  "address": "901 W 36th Street",
+  "rate": 9.025,
+  "license": "MICRO-L25-000569",
+  "status": "verified"
+ },
+ {
+  "name": "Flor Oscura",
+  "city": "Jordan",
+  "address": "330 El Dorado Drive",
+  "rate": 8.375,
+  "license": "MICRO-L24-000556",
+  "status": "verified"
+ },
+ {
+  "name": "Flowerz Cannabis Co.",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000555",
+  "status": "verified"
+ },
+ {
+  "name": "Fort Road Cannabis",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000630",
+  "status": "verified"
+ },
+ {
+  "name": "Fridley Dispensary",
+  "city": "Fridley",
+  "address": "address not independently confirmed",
+  "rate": 8.125,
+  "license": "Leafly directory listing; address to confirm",
+  "status": "verified"
+ },
+ {
+  "name": "Frostbite Dispensary",
+  "city": "Roseville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "MICRO-L25-000395",
+  "status": "verified"
+ },
+ {
+  "name": "Go4 Cannabis Co.",
+  "city": "Lino Lakes",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MICRO-L25-000498",
+  "status": "verified"
+ },
+ {
+  "name": "Good Greens",
+  "city": "Minneapolis",
+  "address": "1936 Lyndale Avenue S",
+  "rate": 9.025,
+  "license": "MICRO-L25-000448",
+  "status": "verified"
+ },
+ {
+  "name": "Grazzhopper",
+  "city": "Big Lake",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-001246",
+  "status": "verified"
+ },
+ {
+  "name": "Grazzhopper LLC",
+  "city": "Big Lake",
+  "address": "address not independently confirmed",
+  "rate": 7.375,
+  "license": "Leafly directory listing; address to confirm",
+  "status": "verified"
+ },
+ {
+  "name": "Great Northern Greens",
+  "city": "Burnsville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MICRO-L25-000350",
+  "status": "verified"
+ },
+ {
+  "name": "Green 2 Go",
+  "city": "Hastings",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MICRO-L25-001374",
+  "status": "derived"
+ },
+ {
+  "name": "Green Box Cannabis",
+  "city": "Lakeville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MICRO-L24-000293",
+  "status": "verified"
+ },
+ {
+  "name": "Green Canopy",
+  "city": "Lakeland Shores",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000821",
+  "status": "verified"
+ },
+ {
+  "name": "Green Duck Dispensary",
+  "city": "Eagan",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MICRO-L25-001203",
+  "status": "verified"
+ },
+ {
+  "name": "Green Goods",
+  "city": "Bloomington",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MDCMB-L25-000002",
+  "status": "verified"
+ },
+ {
+  "name": "Green Goods",
+  "city": "Burnsville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MDCMB-L25-000002",
+  "status": "verified"
+ },
+ {
+  "name": "Green Goods",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MDCMB-L25-000002",
+  "status": "verified"
+ },
+ {
+  "name": "Green Goods",
+  "city": "Woodbury",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "MDCMB-L25-000002",
+  "status": "verified"
+ },
+ {
+  "name": "Green Lane Express",
+  "city": "Brooklyn Park",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L24-000065",
+  "status": "verified"
+ },
+ {
+  "name": "Green Leaf Depot",
+  "city": "Savage",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000398",
+  "status": "verified"
+ },
+ {
+  "name": "Green Leafs",
+  "city": "New Ulm",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.875,
+  "license": "MICRO-L25-000427",
+  "status": "verified"
+ },
+ {
+  "name": "Green Rose",
+  "city": "Minneapolis",
+  "address": "514 E 60th Street",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Green Walker Dispensary",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L24-000353",
+  "status": "verified"
+ },
+ {
+  "name": "Greenleaf Meadow",
+  "city": "Mora",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MEZZO-L24-000055",
+  "status": "verified"
+ },
+ {
+  "name": "Grounded Gardens",
+  "city": "Hutchinson",
+  "address": "45 N Main Street",
+  "rate": 7.875,
+  "license": "MICRO-L24-000395",
+  "status": "verified"
+ },
+ {
+  "name": "H.D.S.P.M. Cannabis",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000936",
+  "status": "verified"
+ },
+ {
+  "name": "Happy Sage Blessings",
+  "city": "St. Cloud",
+  "address": "4221 Clearwater Road, Suite 105",
+  "rate": 8.0,
+  "license": "MICRO-L25-000793",
+  "status": "verified"
+ },
+ {
+  "name": "Healing Harvest",
+  "city": "St. Peter",
+  "address": "1123 S Minnesota Avenue, Suite B",
+  "rate": 7.875,
+  "license": "MICRO-L24-000232",
+  "status": "verified"
+ },
+ {
+  "name": "Hemponix",
+  "city": "Willmar",
+  "address": "1425 S 1st Street",
+  "rate": 7.875,
+  "license": "MICRO-L24-000439",
+  "status": "verified"
+ },
+ {
+  "name": "Hi Cloud",
+  "city": "North Mankato",
+  "address": "300 Belgrade Avenue",
+  "rate": 7.875,
+  "license": "MICRO-L25-001513",
+  "status": "verified"
+ },
+ {
+  "name": "High 10 Dispensary",
+  "city": "Ramsey",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MEZZO-L24-000296",
+  "status": "verified"
+ },
+ {
+  "name": "High Society Dispensary",
+  "city": "Delano",
+  "address": "8045 County Line Road SE, Suite B",
+  "rate": 7.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Higherplace Cannabis Co",
+  "city": "Chaska",
+  "address": "103 W 2nd Street",
+  "rate": 8.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Holy Smokes Cannabis",
+  "city": "Richfield",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000684",
+  "status": "verified"
+ },
+ {
+  "name": "Hopkins Dispensary",
+  "city": "Hopkins",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000747",
+  "status": "verified"
+ },
+ {
+  "name": "In-Dispensary",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000439",
+  "status": "verified"
+ },
+ {
+  "name": "Irie Cannabis Dispensary",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000523",
+  "status": "verified"
+ },
+ {
+  "name": "Jackson Canna",
+  "city": "Jackson",
+  "address": "address not independently confirmed",
+  "rate": 7.875,
+  "license": "Leafly directory listing; address to confirm",
+  "status": "verified"
+ },
+ {
+  "name": "Jazz Cabbage",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000860",
+  "status": "verified"
+ },
+ {
+  "name": "Kodjo's Dispensary",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "DIS-L25-000070",
+  "status": "verified"
+ },
+ {
+  "name": "Lake Daze",
+  "city": "Hopkins",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000679",
+  "status": "verified"
+ },
+ {
+  "name": "Legacy Cannabis",
+  "city": "Minneapolis",
+  "address": "2930 S Lyndale Avenue",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Legacy Cannabis",
+  "city": "Woodbury",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "MEZZO-L24-000306",
+  "status": "verified"
+ },
+ {
+  "name": "Legit Cannabis",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MEZZO-L24-000173",
+  "status": "verified"
+ },
+ {
+  "name": "Levitated Dispensaries",
+  "city": "Minneapolis",
+  "address": "4145 Hiawatha Avenue",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Lifted Cannabis",
+  "city": "Brooklyn Park",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-001219",
+  "status": "verified"
+ },
+ {
+  "name": "Litt Dispensaries",
+  "city": "Andover",
+  "address": "14029 Round Lake Boulevard",
+  "rate": 8.125,
+  "license": "MICRO-L24-000435",
+  "status": "verified"
+ },
+ {
+  "name": "LIV Cannabis",
+  "city": "Eagan",
+  "address": "1960 Cliff Lake Road, Unit 123",
+  "rate": 8.125,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Lucky Strains Cannabis Dispensary",
+  "city": "New Brighton",
+  "address": "151 NW Silver Lake Road, Suite 114",
+  "rate": 8.375,
+  "license": "MICRO-L24-000575",
+  "status": "verified"
+ },
+ {
+  "name": "Marawanna",
+  "city": "Mounds View",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-001293",
+  "status": "verified"
+ },
+ {
+  "name": "Marvin's Garden Minneapolis",
+  "city": "Minneapolis",
+  "address": "726 Central Avenue NE, Suite 111",
+  "rate": 9.025,
+  "license": "MICRO-L25-001156",
+  "status": "verified"
+ },
+ {
+  "name": "Mary Jane Hut",
+  "city": "Mora",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-001351",
+  "status": "verified"
+ },
+ {
+  "name": "Midway Cannabis",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L24-000547",
+  "status": "verified"
+ },
+ {
+  "name": "Minne Organix",
+  "city": "Victoria",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000883",
+  "status": "verified"
+ },
+ {
+  "name": "Minnesota Canna",
+  "city": "Edina",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000846",
+  "status": "verified"
+ },
+ {
+  "name": "MN Grass Hero",
+  "city": "Rice",
+  "address": "1331 NW 105th Street",
+  "rate": 7.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "MN Roots Hutchinson Dispensary",
+  "city": "Hutchinson",
+  "address": "48 Main Street S",
+  "rate": 7.875,
+  "license": "MEZZO-L24-000185",
+  "status": "verified"
+ },
+ {
+  "name": "MN Roots Minneapolis Dispensary",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MEZZO-L24-000174",
+  "status": "verified"
+ },
+ {
+  "name": "MN THC Co",
+  "city": "Dundas",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "DIS-L24-000396",
+  "status": "verified"
+ },
+ {
+  "name": "MN THC Co",
+  "city": "Lakeville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "DIS-L24-000396",
+  "status": "verified"
+ },
+ {
+  "name": "MnLooN",
+  "city": "Lakeville",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MEZZO-L24-000300",
+  "status": "verified"
+ },
+ {
+  "name": "MnLooN",
+  "city": "St. Cloud",
+  "address": "3299 Roosevelt Road",
+  "rate": 8.0,
+  "license": "MICRO-L25-001202",
+  "status": "verified"
+ },
+ {
+  "name": "MnLooN",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MEZZO-L24-000300",
+  "status": "verified"
+ },
+ {
+  "name": "MnLooN - 2801 Lyndale Ave S",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-001064",
+  "status": "verified"
+ },
+ {
+  "name": "MnLooN - 6020 Nicollet Ave",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000423",
+  "status": "verified"
+ },
+ {
+  "name": "Munchiez Cannabis MN",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000977",
+  "status": "verified"
+ },
+ {
+  "name": "New Brighton Dispensary",
+  "city": "New Brighton",
+  "address": "455 Old Highway 8 NW",
+  "rate": 8.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "No Coast Wellness",
+  "city": "Minneapolis",
+  "address": "501 1st Avenue NE",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "NOBO Northeast",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MEZZO-L24-000260",
+  "status": "verified"
+ },
+ {
+  "name": "Norse Canna Co.",
+  "city": "Mora",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-001629",
+  "status": "verified"
+ },
+ {
+  "name": "North Blume Cannabis - Rogers",
+  "city": "Rogers",
+  "address": "21753 S Diamond Lake Road",
+  "rate": 8.775,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Northern Crown Cannabis",
+  "city": "Isanti",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-000572",
+  "status": "verified"
+ },
+ {
+  "name": "Northern Dispensary",
+  "city": "Bloomington",
+  "address": "8101 34th Avenue S, Suite 100",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "O'Buds",
+  "city": "Annandale",
+  "address": "700 E Norway Drive, Suite 105",
+  "rate": 7.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Off The Path Cannabis Dispensary",
+  "city": "Morton",
+  "address": "address not independently confirmed",
+  "rate": 7.375,
+  "license": "Leafly directory listing; address to confirm",
+  "status": "verified"
+ },
+ {
+  "name": "Pot Mamas",
+  "city": "Edina",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "DIS-L25-000045",
+  "status": "verified"
+ },
+ {
+  "name": "Pot Mamas",
+  "city": "Woodbury",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "DIS-L25-000045",
+  "status": "verified"
+ },
+ {
+  "name": "Potshotz MN",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000800",
+  "status": "verified"
+ },
+ {
+  "name": "Pur North",
+  "city": "New Hope",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L24-000460",
+  "status": "derived"
+ },
+ {
+  "name": "Randolph's Cannabis Reserve",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-000469",
+  "status": "verified"
+ },
+ {
+  "name": "Really Dope",
+  "city": "St. Paul",
+  "address": "162 Dale Street N",
+  "rate": 9.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Rick's Dispensary",
+  "city": "Norwood Young America",
+  "address": "640 Railroad Drive, Suite 700",
+  "rate": 8.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "Brooklyn Park",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MDCMB-L25-000001",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "Eagan",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MDCMB-L25-000001",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "Mankato",
+  "address": "201 Sioux Road, Suite 100",
+  "rate": 7.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "New Hope",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MDCMB-L25-000001",
+  "status": "derived"
+ },
+ {
+  "name": "Rise",
+  "city": "St. Cloud",
+  "address": "3800 N 3rd Street",
+  "rate": 8.0,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "St. Paul",
+  "address": "2239 Ford Parkway",
+  "rate": 9.875,
+  "license": "MDCMB-L25-000001",
+  "status": "verified"
+ },
+ {
+  "name": "Rise",
+  "city": "Willmar",
+  "address": "1413 S 1st Street",
+  "rate": 7.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Rogue Gardener - Chaska Creek Cannabis",
+  "city": "Chaska",
+  "address": "722 N Chestnut Street",
+  "rate": 8.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Silver Therapeutics Cannabis Company",
+  "city": "Minnetonka",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "DIS-L25-000120",
+  "status": "verified"
+ },
+ {
+  "name": "Silver Therapeutics Cannabis Company",
+  "city": "Stillwater",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "DIS-L25-000120",
+  "status": "verified"
+ },
+ {
+  "name": "Simply Kind",
+  "city": "Starbuck",
+  "address": "109 W 6th Street",
+  "rate": 6.875,
+  "license": "MICRO-L25-000839",
+  "status": "derived"
+ },
+ {
+  "name": "Spark Minnesota",
+  "city": "Milaca",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "DIS-L25-000004",
+  "status": "verified"
+ },
+ {
+  "name": "Spark Minnesota",
+  "city": "Princeton",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "DIS-L25-000004",
+  "status": "verified"
+ },
+ {
+  "name": "Sparky Cannabis Co",
+  "city": "Mankato",
+  "address": "1400 Madison Avenue, Suite 730",
+  "rate": 7.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Spring Lake Park Dispensary",
+  "city": "Spring Lake Park",
+  "address": "8478 Central Avenue NE",
+  "rate": 8.125,
+  "license": "MICRO-L25-001298",
+  "status": "verified"
+ },
+ {
+  "name": "st paul cannabis",
+  "city": "St. Paul",
+  "address": "193 N Snelling Avenue",
+  "rate": 9.875,
+  "license": "MICRO-L24-000066",
+  "status": "verified"
+ },
+ {
+  "name": "St. Louis Park Canna",
+  "city": "St. Louis Park",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-001135",
+  "status": "derived"
+ },
+ {
+  "name": "Starlight Company",
+  "city": "Robbinsdale",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "DIS-L24-000516",
+  "status": "derived"
+ },
+ {
+  "name": "Stoner's Choice",
+  "city": "Faribault",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-000567",
+  "status": "verified"
+ },
+ {
+  "name": "Strains of the Earth",
+  "city": "Jordan",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000648",
+  "status": "verified"
+ },
+ {
+  "name": "Sun Leaf Greens",
+  "city": "Champlin",
+  "address": "12019 N Business Park Boulevard",
+  "rate": 8.525,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Sweetleaves",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L24-000257",
+  "status": "verified"
+ },
+ {
+  "name": "Terrace High",
+  "city": "Oakdale",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.875,
+  "license": "MICRO-L25-001109",
+  "status": "verified"
+ },
+ {
+  "name": "THCHOUSE",
+  "city": "Bloomington",
+  "address": "2100 Old Shakopee Road W",
+  "rate": 9.025,
+  "license": "MICRO-L25-000814",
+  "status": "verified"
+ },
+ {
+  "name": "The Bridge MN",
+  "city": "Taylors Falls",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-001149",
+  "status": "verified"
+ },
+ {
+  "name": "The Cannabis Co.",
+  "city": "St. Michael",
+  "address": "12246 NE 42nd Street",
+  "rate": 7.375,
+  "license": "MICRO-L24-000031",
+  "status": "verified"
+ },
+ {
+  "name": "The Grass Station",
+  "city": "Belle Plaine",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000399",
+  "status": "verified"
+ },
+ {
+  "name": "The Grey Area",
+  "city": "St. Paul",
+  "address": "1330 Grand Avenue",
+  "rate": 9.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "The Holland Cannabis Dispensary - Medina",
+  "city": "Medina",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-001426",
+  "status": "verified"
+ },
+ {
+  "name": "The Joint Dispensary",
+  "city": "Wayzata",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "DIS-L24-000039",
+  "status": "derived"
+ },
+ {
+  "name": "The Lakes Dispensary",
+  "city": "White Bear Lake",
+  "address": "1599 E County Road E",
+  "rate": 8.375,
+  "license": "MICRO-L25-001531",
+  "status": "verified"
+ },
+ {
+  "name": "The Stash & Co",
+  "city": "Rush City",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-000412",
+  "status": "verified"
+ },
+ {
+  "name": "The Vault",
+  "city": "St. Bonifacius",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000611",
+  "status": "derived"
+ },
+ {
+  "name": "The Village Muni Cannabis Local",
+  "city": "St. Anthony",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "DIS-L25-000134",
+  "status": "derived"
+ },
+ {
+  "name": "The Warriors Garden Hemp & Wellness",
+  "city": "St. Paul",
+  "address": "282 6th Street E, Suite 102",
+  "rate": 9.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "The Zen Pot",
+  "city": "Buffalo",
+  "address": "403 Highway 55 NE, Suite A",
+  "rate": 7.375,
+  "license": "MICRO-L25-001475",
+  "status": "verified"
+ },
+ {
+  "name": "Theory Wellness of MN",
+  "city": "St. Paul",
+  "address": "1915 Suburban Avenue",
+  "rate": 9.875,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Tippy's Dispensary",
+  "city": "Hastings",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.125,
+  "license": "MEZZO-L24-000369",
+  "status": "derived"
+ },
+ {
+  "name": "Tonka Dispensary",
+  "city": "Minnetonka",
+  "address": "15602 Highway 7",
+  "rate": 8.525,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Tonka Flower Dispensary",
+  "city": "Minnetonka",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000476",
+  "status": "verified"
+ },
+ {
+  "name": "Twin Cities Cannabis",
+  "city": "Richfield",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000364",
+  "status": "verified"
+ },
+ {
+  "name": "Twin Cities Green",
+  "city": "St. Paul",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.875,
+  "license": "MICRO-L25-001530",
+  "status": "verified"
+ },
+ {
+  "name": "Twin Cities High",
+  "city": "Golden Valley",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.775,
+  "license": "MICRO-L25-001269",
+  "status": "verified"
+ },
+ {
+  "name": "Unanimous Cannabis",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L24-000422",
+  "status": "verified"
+ },
+ {
+  "name": "Urban Green Dispensary",
+  "city": "Brooklyn Park",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.525,
+  "license": "MICRO-L25-000615",
+  "status": "verified"
+ },
+ {
+  "name": "Verist Fields",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MEZZO-L24-000140",
+  "status": "verified"
+ },
+ {
+  "name": "Vibes",
+  "city": "Shoreview",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.375,
+  "license": "MICRO-L25-000533",
+  "status": "verified"
+ },
+ {
+  "name": "Voyager Cannabis Co",
+  "city": "Mankato",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.875,
+  "license": "MICRO-L25-000836",
+  "status": "verified"
+ },
+ {
+  "name": "Waabigwan Mashkiki Saint Cloud",
+  "city": "St. Cloud",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 8.0,
+  "license": "TRIBAL",
+  "status": "verified"
+ },
+ {
+  "name": "Waconia Dispensary",
+  "city": "Waconia",
+  "address": "212 W Main Street",
+  "rate": 8.375,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Watchtower Dispensary",
+  "city": "Minneapolis",
+  "address": "3400 University Avenue SE",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ },
+ {
+  "name": "Wild River Dispensary",
+  "city": "North Branch",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 7.375,
+  "license": "MICRO-L25-000873",
+  "status": "verified"
+ },
+ {
+  "name": "Wildflower Bloomington",
+  "city": "Bloomington",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "DIS-L24-000274",
+  "status": "verified"
+ },
+ {
+  "name": "Wildflower North Loop",
+  "city": "Minneapolis",
+  "address": "Address not confirmed \u2014 check store listing",
+  "rate": 9.025,
+  "license": "MICRO-L25-000627",
+  "status": "verified"
+ },
+ {
+  "name": "Wildflower Northeast",
+  "city": "Minneapolis",
+  "address": "326 SE Central Avenue",
+  "rate": 9.025,
+  "license": "OCM licensed roster",
+  "status": "verified"
+ }
+];
+
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n),round=n=>Math.round((n+Number.EPSILON)*100)/100;
+stores.forEach((s,i)=>{let o=document.createElement('option');o.value=i;o.textContent=`${s.name} · ${s.city}`;$('store').append(o)});
+$('form').addEventListener('submit',e=>{e.preventDefault();let s=stores[Number($('store').value)],p=Number($('price').value);if(!s||!Number.isFinite(p)||p<0)return;let c=round(p*.15),st=round(p*.06875),l=round(p*(s.rate-6.875)/100);$('storeName').textContent=s.name;$('storeInfo').textContent=`${s.address}, ${s.city}, MN · ${s.license} · ${s.status==='verified' ? 'combined sales tax rate (verified, MN DOR Q4 2026)' : s.status==='derived' ? 'combined sales tax rate (derived from county/metro rate structure)' : 'combined rate not confirmed'} ${s.rate.toFixed(3)}%`;$('sub').textContent=money(p);$('can').textContent=money(c);$('state').textContent=money(st);$('localName').textContent=`Local sales tax (${(s.rate-6.875).toFixed(3)}%)`;$('local').textContent=money(l);$('total').textContent=money(round(p+c+st+l));$('result').hidden=false});
+</script></body></html>
